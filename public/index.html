@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Realtime Chat</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            margin: 0;
+            padding: 0;
+            background: #f5f5f5;
+        }
+
+        #app {
+            max-width: 1100px;
+            margin: 30px auto;
+            background: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            padding: 20px 24px 28px;
+        }
+
+        h1 {
+            margin-top: 0;
+            font-size: 24px;
+            text-align: center;
+        }
+
+        .section {
+            margin-top: 16px;
+        }
+
+        .section-title {
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .field-group {
+            margin-bottom: 10px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            color: #555;
+            margin-bottom: 4px;
+        }
+
+        input[type="text"],
+        input[type="email"],
+        input[type="password"] {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 8px 10px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+            font-size: 14px;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 1px rgba(37,99,235,0.15);
+        }
+
+        button {
+            cursor: pointer;
+            border-radius: 6px;
+            border: none;
+            padding: 8px 14px;
+            font-size: 14px;
+            font-weight: 500;
+            margin-right: 6px;
+        }
+
+        button.primary {
+            background: #2563eb;
+            color: #fff;
+        }
+
+        button.secondary {
+            background: #e5e7eb;
+            color: #111827;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: default;
+        }
+
+        #authSection,
+        #chatSection {
+            border-top: 1px solid #e5e7eb;
+            padding-top: 16px;
+            margin-top: 16px;
+        }
+
+        #userBar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            background: #f3f4f6;
+            font-size: 14px;
+        }
+
+        #chatLayout {
+            display: flex;
+            gap: 16px;
+            margin-top: 16px;
+        }
+
+        #sidebar {
+            flex: 0 0 260px;
+            border-right: 1px solid #e5e7eb;
+            padding-right: 12px;
+        }
+
+        #chatArea {
+            flex: 1;
+        }
+
+        #roomControls {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 8px;
+        }
+
+        #roomControls .row {
+            display: flex;
+            gap: 6px;
+        }
+
+        #roomsList,
+        #onlineUsersList {
+            list-style: none;
+            padding-left: 0;
+            margin: 8px 0;
+            max-height: 180px;
+            overflow-y: auto;
+            font-size: 14px;
+        }
+
+        #roomsList li,
+        #onlineUsersList li {
+            padding: 6px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        #roomsList li:hover {
+            background: #eef2ff;
+        }
+
+        #roomsList li.active {
+            background: #2563eb;
+            color: #fff;
+        }
+
+        #onlineUsersList li {
+            cursor: default;
+        }
+
+        #chat {
+            margin-top: 8px;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+            background: #f9fafb;
+            height: 280px;
+            overflow-y: auto;
+            font-size: 14px;
+        }
+
+        .message {
+            margin-bottom: 6px;
+        }
+
+        .message .sender {
+            font-weight: 600;
+        }
+
+        .message.me .sender {
+            color: #2563eb;
+        }
+
+        .message.other .sender {
+            color: #111827;
+        }
+
+        .system {
+            font-size: 12px;
+            color: #6b7280;
+            margin: 4px 0;
+        }
+
+        #statusBar {
+            font-size: 12px;
+            color: #6b7280;
+            margin-top: 6px;
+        }
+
+        #errorBox {
+            margin-top: 8px;
+            color: #b91c1c;
+            font-size: 13px;
+        }
+
+        #messageRow {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        #messageInput {
+            flex: 1;
+        }
+
+        @media (max-width: 800px) {
+            #app {
+                margin: 0;
+                border-radius: 0;
+                box-shadow: none;
+            }
+
+            #chatLayout {
+                flex-direction: column;
+            }
+
+            #sidebar {
+                flex: 1;
+                border-right: none;
+                border-bottom: 1px solid #e5e7eb;
+                padding-right: 0;
+                padding-bottom: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div id="app">
+    <h1>Realtime Chat</h1>
+
+    <!-- AUTH SECTION -->
+    <section id="authSection">
+        <div class="section-title">Авторизація</div>
+        <div class="field-group">
+            <label for="email">Email</label>
+            <input type="email" id="email" placeholder="you@example.com">
+        </div>
+        <div class="field-group">
+            <label for="password">Пароль</label>
+            <input type="password" id="password" placeholder="Введіть пароль">
+        </div>
+        <button class="primary" id="loginBtn">Увійти</button>
+        <button class="secondary" id="logoutBtn" style="display:none;">Вийти</button>
+
+        <div id="errorBox"></div>
+    </section>
+
+    <!-- CHAT SECTION -->
+    <section id="chatSection" style="display:none;">
+        <div id="userBar">
+            <div>
+                <span>Ви увійшли як </span>
+                <strong id="currentUserEmail"></strong>
+            </div>
+            <div>
+                Поточна кімната: <strong id="currentRoomLabel">нема</strong>
+            </div>
+        </div>
+
+        <div id="chatLayout">
+            <!-- SIDEBAR -->
+            <aside id="sidebar">
+                <div class="section">
+                    <div class="section-title">
+                        Мої кімнати
+                        <button id="refreshRoomsBtn" class="secondary" style="float:right; padding:2px 6px; font-size:12px;">↻</button>
+                    </div>
+                    <ul id="roomsList"></ul>
+                    <div style="font-size:12px; color:#6b7280;" id="roomsHint">
+                        Клік по кімнаті, щоб приєднатися.
+                    </div>
+                </div>
+
+                <div class="section">
+                    <div class="section-title">Онлайн в кімнаті</div>
+                    <ul id="onlineUsersList"></ul>
+                </div>
+            </aside>
+
+            <!-- MAIN CHAT AREA -->
+            <main id="chatArea">
+                <div class="section">
+                    <div class="section-title">Кімнати</div>
+                    <div id="roomControls">
+                        <div>
+                            <label for="roomName">Створити нову кімнату</label>
+                            <div class="row">
+                                <input type="text" id="roomName" placeholder="Назва кімнати">
+                                <button class="secondary" id="createRoomBtn">Створити + зайти</button>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="roomId">Приєднатися до кімнати за ID</label>
+                            <div class="row">
+                                <input type="text" id="roomId" placeholder="Room ID">
+                                <button class="secondary" id="joinRoomBtn">Join</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <div class="section-title">Чат</div>
+                    <div id="chat"></div>
+                    <div id="statusBar"></div>
+
+                    <div id="messageRow">
+                        <input type="text" id="messageInput" placeholder="Напишіть повідомлення...">
+                        <button class="primary" id="sendBtn">Send</button>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </section>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

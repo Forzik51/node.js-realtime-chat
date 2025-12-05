@@ -1,0 +1,32 @@
+version: '3'
+services:
+  redis:
+    image: redis
+    container_name: redis-container
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - backend
+
+  mongo:
+    image: mongo:6
+    container_name: mongo-container
+    restart: always
+    environment:
+      - MONGO_INITDB_DATABASE=realtime-chat
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - backend
+
+volumes:
+  redis-data:
+  mongo-data:
+
+networks:
+  backend:
+    driver: bridge
