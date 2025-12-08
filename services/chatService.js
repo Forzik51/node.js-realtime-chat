@@ -41,14 +41,12 @@ class ChatService {
             .sort({ createdAt: -1 })
             .populate('userId', 'email');
 
-        console.log(messages);
-
-        return messages.map(msg => ({
-            _id: msg.userId,
+        return  messages.map(msg => ({
+            _id: msg._id,
             roomId: msg.roomId,
             text: msg.text,
             createdAt: msg.createdAt,
-            sender: msg.sender,
+            sender: msg.userId.email,
             userId: msg.userId?._id
         }));
     }

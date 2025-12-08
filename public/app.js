@@ -1,11 +1,19 @@
 // public/app.js
 
 // === НАЛАШТУВАННЯ/СТАН ===
-const socket = io({
-    auth: {
-        token: localStorage.getItem('token'),
-    },
+
+//const socket = io('http://localhost:3000', {
+//    auth: {
+//        token: localStorage.getItem('token'),
+//    },
+//});
+
+const socket = io.connect("http://localhost:3000", {
+    path: "/socket.io",
+    transports: ["websocket"],
 });
+
+
 const CHAT_API_BASE = '/api/chat';
 
 let currentRoomId = null;
@@ -283,6 +291,7 @@ async function loadHistory(roomId) {
                 msg.senderEmail ||
                 msg.userEmail ||
                 'User';
+
             const text = msg.text || msg.message || '';
             const isMe = sender === currentUserEmail;
 
@@ -335,6 +344,8 @@ async function createRoom() {
 
         appendSystemMessage('Кімнату "' + roomName + '" створено та приєднано.');
 
+        requestOnlineUsers(roomId);
+
         loadRooms().catch(() => {});
     } catch (err) {
         setError('Помилка створення кімнати: ' + err.message);
@@ -381,7 +392,6 @@ function joinRoom(roomId, roomNameFromUI) {
 }
 
 function joinRoomSocket(roomId) {
-    // backend може використовувати JWT в socket.handshake для визначення юзера
     socket.emit('joinRoom', roomId);
     setStatus('Підключено до кімнати ' + roomId);
 }
@@ -390,6 +400,8 @@ function joinRoomSocket(roomId) {
 function renderOnlineUsers(users) {
     const listEl = document.getElementById('onlineUsersList');
     if (!listEl) return;
+
+    console.log("renderOnlineUsers ", users);
 
     listEl.innerHTML = '';
 
@@ -411,10 +423,28 @@ function renderOnlineUsers(users) {
 }
 
 function requestOnlineUsers(roomId) {
-    // Очікувана підтримка на backend:
-    // socket.on('getOnlineUsers', ({ roomId }) => { ... emit('onlineUsers', { roomId, users }) ... })
+    console.log("roomId ",roomId);
     if (!roomId) return;
     socket.emit('getOnlineUsers', { roomId });
+
+    //socket.on('onlineUsers', (payload) => {
+    //console.log("payload ",payload);
+    //    if (!payload) return;
+    //    if (payload.roomId) return;
+    //    renderOnlineUsers(payload.users || []);s
+    //});
+
+    console.log("socket.io ",socket.io);
+    console.log("socket.id ",socket.id);
+
+    socket.on('onlineUsers', (payload) => {
+        // payload: { roomId, users: [{ email, id }, ...] }
+        console.log("payload ");
+        console.log("payload ",payload);
+        if (!payload) return;
+        //if (payload.roomId && payload.roomId !== currentRoomId) return;
+        renderOnlineUsers(payload.users || []);
+    });
 }
 
 // === Send Messages ===
@@ -479,6 +509,15 @@ socket.on('disconnect', () => {
     setStatus('WebSocket: відключено');
 });
 
+socket.on('onlineUsers', (payload) => {
+    // payload: { roomId, users: [{ email, id }, ...] }
+    console.log("payload ");
+    console.log("payload ",payload);
+    if (!payload) return;
+    //if (payload.roomId && payload.roomId !== currentRoomId) return;
+    renderOnlineUsers(payload.users || []);
+});
+
 socket.on('receiveMessage', (message) => {
     console.log('Received message:', message);
 
@@ -498,13 +537,6 @@ socket.on('receiveMessage', (message) => {
         text,
         isMe: sender === currentUserEmail
     });
-});
-
-socket.on('onlineUsers', (payload) => {
-    // payload: { roomId, users: [{ email, id }, ...] }
-    if (!payload) return;
-    if (payload.roomId && payload.roomId !== currentRoomId) return;
-    renderOnlineUsers(payload.users || []);
 });
 
 // === DOM ===

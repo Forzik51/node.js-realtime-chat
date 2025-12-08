@@ -61,6 +61,12 @@ module.exports = (io) => {
             };
             existing.sockets.add(socket.id);
             roomMap.set(key, existing);
+
+            const usersMap = Array.from(roomMap.values()).map(u => ({
+                email: u.email,
+            }));
+            io.to(roomId).emit('onlineUsers', { roomId, users: usersMap });
+
         });
 
         // send message to room
@@ -75,21 +81,27 @@ module.exports = (io) => {
 
         // get online users
         socket.on('getOnlineUsers', ({ roomId }) => {
+            console.log("getOnlineUsers roomId ", roomId);
             if (!roomId) return;
 
             const roomMap = onlineUsersByRoom.get(roomId);
+            console.log("getOnlineUsers, roomMap ", roomMap);
             if (!roomMap) {
                 io.to(socket.id).emit('onlineUsers', { roomId, users: [] });
                 return;
             }
 
-            const users = Array.from(roomMap.values()).map(u => ({
+            const usersMap = Array.from(roomMap.values()).map(u => ({
                 email: u.email,
             }));
+            console.log("getOnlineUsers, users ", usersMap);
 
-            io.to(socket.id).emit('onlineUsers', { roomId, users });
+            console.log("socket.io ",socket.io);
+            console.log("socket.id ",socket.id);
+
+            io.to(socket.id).emit('onlineUsers', { roomId, users: usersMap });
         });
-
+``
         // disconnect
         socket.on('disconnect', () => {
             const meta = socketMeta.get(socket.id);
@@ -109,6 +121,11 @@ module.exports = (io) => {
                     if (roomMap.size === 0) {
                         onlineUsersByRoom.delete(roomId);
                     }
+
+                    const users = Array.from(roomMap.values()).map(u => ({
+                        email: u.email,
+                    }));
+                    io.to(roomId).emit('onlineUsers', { roomId, users });
                 });
 
                 socketMeta.delete(socket.id);
